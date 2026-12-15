@@ -3,47 +3,52 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Transmitir janela</title>
+<title>Transmitir tela</title>
 <style>
 :root{--fundo:#e9edf5;--painel:#fff;--texto:#172033;--suave:#566078;--destaque:#3348d6;--borda:#c5ccdc;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--fundo:#141a2b;--painel:#1e263b;--texto:#eef1fa;--suave:#a9b2ca;--destaque:#5266ee;--borda:#38425e;color-scheme:dark}}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;padding:24px;display:grid;place-items:center;background:var(--fundo);color:var(--texto);font:16px/1.5 system-ui,sans-serif}
-main{width:100%;max-width:960px;text-align:center}
-section{max-width:420px;margin:0 auto}
+html,body{height:100%}
+body{margin:0;padding:24px;display:flex;align-items:center;justify-content:center;background:var(--fundo);color:var(--texto);font:16px/1.5 system-ui,sans-serif}
+main{width:100%;max-width:420px;text-align:center}
 h1{font-size:1.8rem;margin:0 0 20px}
-button,input{font:inherit;width:100%;padding:12px;margin-top:10px;border-radius:8px;border:1px solid var(--borda);background:var(--painel);color:var(--texto)}
-button{cursor:pointer}
+button{font:inherit;width:100%;padding:14px;margin-top:10px;border-radius:8px;border:1px solid var(--borda);background:var(--painel);color:var(--texto);cursor:pointer}
 button.principal{background:var(--destaque);border-color:var(--destaque);color:#fff;font-weight:600}
-input{text-align:center;text-transform:uppercase;letter-spacing:.15em}
-hr{border:0;border-top:1px solid var(--borda);margin:24px 0 14px}
-#senha{font:700 2rem ui-monospace,monospace;letter-spacing:.12em;background:var(--painel);border:2px dashed var(--destaque);border-radius:8px;padding:14px;user-select:all}
-video{width:100%;max-height:80vh;background:#000;border-radius:8px;margin-top:12px}
-#status{color:var(--suave);min-height:1.5em}
+#status{color:var(--suave);min-height:1.5em;margin-top:16px}
+#contador{margin:0 0 6px}
+
+/* Tela do espectador: vídeo ocupa tudo */
+body.assistindo{padding:0;background:#000;display:block}
+body.assistindo main{max-width:none;height:100%}
+#tela{position:fixed;top:0;left:0;right:0;bottom:0;background:#000}
+#video{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;background:#000}
+#aviso{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.6rem;text-align:center;padding:24px;background:#000}
+#barra{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px;justify-content:center}
+#barra button{width:auto;margin:0;padding:10px 18px;background:rgba(0,0,0,.65);color:#fff;border-color:rgba(255,255,255,.4)}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
   <section id="inicio">
-    <h1>Transmitir janela</h1>
-    <button class="principal" id="btnHost">Criar sala e escolher janela</button>
-    <hr>
-    <input id="entrada" maxlength="10" placeholder="Senha da sala" aria-label="Senha da sala" autocomplete="off">
-    <button id="btnEntrar">Entrar na sala</button>
+    <h1>Tela ao vivo</h1>
+    <button class="principal" id="btnHost">Transmitir tela</button>
+    <button id="btnVer">Ver tela</button>
   </section>
 
   <section id="host" hidden>
-    <h1>Senha da sala</h1>
-    <div id="senha"></div>
-    <button id="btnCopiar">Copiar senha</button>
+    <h1>Transmitindo</h1>
     <p id="contador">0 pessoas assistindo</p>
     <button class="principal" id="btnParar">Parar transmissão</button>
   </section>
 
   <div id="tela" hidden>
-    <video id="video" autoplay playsinline muted controls></video>
-    <button id="btnSair">Sair da sala</button>
+    <video id="video" autoplay playsinline></video>
+    <div id="aviso">Conectando...</div>
+    <div id="barra">
+      <button id="btnSom" hidden>Ativar som</button>
+      <button id="btnSair">Sair</button>
+    </div>
   </div>
 
   <p id="status" role="status"></p>
@@ -51,98 +56,161 @@ video{width:100%;max-height:80vh;background:#000;border-radius:8px;margin-top:12
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script>
-const $ = id => document.getElementById(id);
-const PREFIXO = 'janela-sala-';
-const status = txt => $('status').textContent = txt;
-let peer, stream;
+// Código escrito em estilo simples (sem sintaxe nova) para rodar em navegadores antigos de TV box.
+var SALA = 'janela-sala-unica';
+var peer = null, stream = null, conn = null, tentativa = null, saindo = false;
 
-function gerarSenha() {
-  const letras = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  return Array.from(crypto.getRandomValues(new Uint32Array(10)), n => letras[n % letras.length]).join('');
-}
-
+function $(id) { return document.getElementById(id); }
+function status(txt) { $('status').textContent = txt; }
 function mostrar(id) {
-  ['inicio', 'host', 'tela'].forEach(x => $(x).hidden = x !== id);
+  var ids = ['inicio', 'host', 'tela'];
+  for (var i = 0; i < ids.length; i++) $(ids[i]).hidden = ids[i] !== id;
+  document.body.className = id === 'tela' ? 'assistindo' : '';
 }
 
 function sair() {
-  stream?.getTracks().forEach(t => t.stop());
-  peer?.destroy();
-  location.reload();
+  saindo = true;
+  if (tentativa) clearTimeout(tentativa);
+  if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+  if (peer) peer.destroy();
+  location.href = location.pathname; // volta ao início sem o #ver
 }
 
-// HOST
-$('btnHost').onclick = async () => {
-  if (!navigator.mediaDevices?.getDisplayMedia) {
-    return status('Este navegador não transmite telas. Use Chrome, Edge ou Firefox no PC, com HTTPS.');
+/* ---------- TRANSMITIR ---------- */
+function transmitir() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+    status('Este aparelho não consegue transmitir a tela. Use Chrome, Edge ou Firefox no PC.');
+    return;
   }
-  try {
-    stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true });
-  } catch {
-    return status('Nenhuma janela escolhida. Clique no botão para tentar de novo.');
+  navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true })
+    .then(function (s) {
+      stream = s;
+      stream.getVideoTracks()[0].onended = sair;
+      criarSala();
+    })
+    .catch(function () {
+      status('Nenhuma tela escolhida. Clique para tentar de novo.');
+    });
+}
+
+function criarSala() {
+  var clientes = [];
+  function contar() {
+    var n = clientes.length;
+    $('contador').textContent = n + (n === 1 ? ' pessoa assistindo' : ' pessoas assistindo');
   }
-  stream.getVideoTracks()[0].onended = sair;
-
-  const senha = gerarSenha();
-  const clientes = new Set();
-  const contar = () => $('contador').textContent =
-    clientes.size + (clientes.size === 1 ? ' pessoa assistindo' : ' pessoas assistindo');
-
   status('Criando sala...');
-  peer = new Peer(PREFIXO + senha);
-  peer.on('open', () => {
-    $('senha').textContent = senha;
+  peer = new Peer(SALA);
+  peer.on('open', function () {
     mostrar('host');
-    status('Envie a senha para quem vai assistir.');
+    status('Pronto. Quem abrir o site e clicar em "Ver tela" já vê a transmissão.');
   });
-  peer.on('connection', conn => {
-    conn.on('open', () => {
-      const chamada = peer.call(conn.peer, stream);
-      clientes.add(conn);
+  peer.on('connection', function (c) {
+    c.on('open', function () {
+      var chamada = peer.call(c.peer, stream);
+      clientes.push(c);
       contar();
-      conn.on('close', () => { clientes.delete(conn); chamada.close(); contar(); });
+      c.on('close', function () {
+        clientes = clientes.filter(function (x) { return x !== c; });
+        try { chamada.close(); } catch (e) {}
+        contar();
+      });
     });
   });
-  peer.on('error', e => status('Erro na conexão (' + e.type + '). Recarregue a página.'));
-};
+  peer.on('error', function (e) {
+    if (e.type === 'unavailable-id') {
+      stream.getTracks().forEach(function (t) { t.stop(); });
+      status('Já existe alguém transmitindo agora. Espere ele parar.');
+      peer.destroy();
+    } else {
+      status('Erro na conexão (' + e.type + '). Recarregue a página.');
+    }
+  });
+}
 
-// CLIENT
-$('btnEntrar').onclick = () => {
-  const senha = $('entrada').value.trim().toUpperCase();
-  if (senha.length !== 10) return status('A senha tem 10 caracteres.');
-
-  $('btnEntrar').disabled = $('btnHost').disabled = true;
-  status('Conectando...');
+/* ---------- VER ---------- */
+function ver() {
+  mostrar('tela');
+  saindo = false;
+  $('aviso').hidden = false;
+  $('aviso').textContent = 'Conectando...';
   peer = new Peer();
-  peer.on('open', () => {
-    const conn = peer.connect(PREFIXO + senha);
-    conn.on('close', () => {
-      $('video').srcObject = null;
-      status('A transmissão terminou.');
-    });
-  });
-  peer.on('call', chamada => {
+  peer.on('open', conectar);
+  peer.on('call', function (chamada) {
     chamada.answer();
-    chamada.on('stream', s => {
-      $('video').srcObject = s;
-      mostrar('tela');
-      status('Ao vivo. Se tiver áudio, ative o som no player.');
+    chamada.on('stream', function (s) {
+      var v = $('video');
+      v.srcObject = s;
+      $('aviso').hidden = true;
+      tocar(v);
     });
   });
-  peer.on('error', e => {
-    status(e.type === 'peer-unavailable'
-      ? 'Sala não encontrada. Confira a senha.'
-      : 'Erro na conexão (' + e.type + '). Tente de novo.');
-    $('btnEntrar').disabled = $('btnHost').disabled = false;
-    peer.destroy();
+  peer.on('error', function (e) {
+    if (e.type === 'peer-unavailable') {
+      $('aviso').hidden = false;
+      $('aviso').textContent = 'Ninguém está transmitindo ainda. Aguardando...';
+      reconectar();
+    } else if (e.type === 'network' || e.type === 'disconnected' || e.type === 'server-error') {
+      reconectar();
+    }
   });
+  peer.on('disconnected', function () {
+    if (!saindo && peer && !peer.destroyed) peer.reconnect();
+  });
+}
+
+function conectar() {
+  if (saindo) return;
+  conn = peer.connect(SALA);
+  conn.on('close', function () {
+    $('video').srcObject = null;
+    $('aviso').hidden = false;
+    $('aviso').textContent = 'A transmissão terminou. Aguardando...';
+    reconectar();
+  });
+}
+
+// Tenta de novo a cada 3 segundos, sem precisar clicar em nada
+function reconectar() {
+  if (saindo || tentativa) return;
+  tentativa = setTimeout(function () {
+    tentativa = null;
+    if (!saindo && peer && peer.open) conectar();
+  }, 3000);
+}
+
+// Tenta tocar com som; se o navegador bloquear, toca sem som e mostra botão
+function tocar(v) {
+  v.muted = false;
+  var p = v.play();
+  if (p && p.catch) {
+    p.catch(function () {
+      v.muted = true;
+      v.play();
+      $('btnSom').hidden = false;
+    });
+  }
+}
+
+$('btnSom').onclick = function () {
+  var v = $('video');
+  v.muted = false;
+  v.play();
+  $('btnSom').hidden = true;
 };
 
-$('entrada').onkeydown = e => { if (e.key === 'Enter') $('btnEntrar').click(); };
-$('btnCopiar').onclick = () => navigator.clipboard.writeText($('senha').textContent)
-  .then(() => status('Senha copiada.'), () => status('Selecione a senha e copie manualmente.'));
-$('btnParar').onclick = $('btnSair').onclick = sair;
-window.addEventListener('beforeunload', () => peer?.destroy());
+$('btnHost').onclick = transmitir;
+$('btnVer').onclick = ver;
+$('btnParar').onclick = sair;
+$('btnSair').onclick = sair;
+window.addEventListener('beforeunload', function () { if (peer) peer.destroy(); });
+
+/* ---------- ENTRADA AUTOMÁTICA (TV box, celular) ----------
+   Entra direto como espectador, sem clique, se:
+   - o endereço terminar com #ver (ex.: seusite.com/#ver), ou
+   - o aparelho não consegue transmitir tela (celular, TV). */
+var naoTransmite = !(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+if (location.hash === '#ver' || naoTransmite) ver();
 </script>
 </body>
 </html>
