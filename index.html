@@ -9,22 +9,21 @@
 @media (prefers-color-scheme:dark){:root{--fundo:#141a2b;--painel:#1e263b;--texto:#eef1fa;--suave:#a9b2ca;--destaque:#5266ee;--borda:#38425e;color-scheme:dark}}
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;padding:24px;display:flex;align-items:center;justify-content:center;background:var(--fundo);color:var(--texto);font:16px/1.5 system-ui,sans-serif}
+body{margin:0;padding:24px;display:flex;align-items:center;justify-content:center;background:#e9edf5;background:var(--fundo);color:#172033;color:var(--texto);font:16px/1.5 system-ui,sans-serif}
 main{width:100%;max-width:420px;text-align:center}
 h1{font-size:1.8rem;margin:0 0 20px}
-button{font:inherit;width:100%;padding:14px;margin-top:10px;border-radius:8px;border:1px solid var(--borda);background:var(--painel);color:var(--texto);cursor:pointer}
-button.principal{background:var(--destaque);border-color:var(--destaque);color:#fff;font-weight:600}
-#status{color:var(--suave);min-height:1.5em;margin-top:16px}
+button{font:inherit;width:100%;padding:14px;margin-top:10px;border-radius:8px;border:1px solid #c5ccdc;border:1px solid var(--borda);background:#fff;background:var(--painel);color:inherit;cursor:pointer}
+button.principal{background:#3348d6;background:var(--destaque);border-color:#3348d6;color:#fff;font-weight:600}
+#status{opacity:.8;min-height:1.5em;margin-top:16px}
 #contador{margin:0 0 6px}
 
-/* Tela do espectador: vídeo ocupa tudo */
 body.assistindo{padding:0;background:#000;display:block}
 body.assistindo main{max-width:none;height:100%}
 #tela{position:fixed;top:0;left:0;right:0;bottom:0;background:#000}
 #video{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;background:#000}
 #aviso{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.6rem;text-align:center;padding:24px;background:#000}
-#barra{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px;justify-content:center}
-#barra button{width:auto;margin:0;padding:10px 18px;background:rgba(0,0,0,.65);color:#fff;border-color:rgba(255,255,255,.4)}
+#barra{position:absolute;left:0;right:0;bottom:0;text-align:center;padding:10px}
+#barra button{width:auto;margin:0 4px;padding:10px 18px;background:rgba(0,0,0,.65);color:#fff;border-color:rgba(255,255,255,.4)}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -44,7 +43,7 @@ body.assistindo main{max-width:none;height:100%}
 
   <div id="tela" hidden>
     <video id="video" autoplay playsinline></video>
-    <div id="aviso">Conectando...</div>
+    <div id="aviso">Carregando...</div>
     <div id="barra">
       <button id="btnSom" hidden>Ativar som</button>
       <button id="btnSair">Sair</button>
@@ -54,33 +53,46 @@ body.assistindo main{max-width:none;height:100%}
   <p id="status" role="status"></p>
 </main>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<!-- PeerJS 1.3.2: versão antiga, roda em navegadores velhos. Se o primeiro link falhar, tenta o segundo. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.3.2/peerjs.min.js"></script>
 <script>
-// Código escrito em estilo simples (sem sintaxe nova) para rodar em navegadores antigos de TV box.
+if (typeof Peer === 'undefined') {
+  document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.3.2/dist/peerjs.min.js"><\/script>');
+}
+</script>
+<script>
+(function () {
 var SALA = 'janela-sala-unica';
-var peer = null, stream = null, conn = null, tentativa = null, saindo = false;
+var peer = null, stream = null, conn = null, tentativa = null, saindo = false, viendo = false;
 
 function $(id) { return document.getElementById(id); }
-function status(txt) { $('status').textContent = txt; }
+function dizer(txt) { $('status').textContent = txt; }
+function aviso(txt) { $('aviso').hidden = false; $('aviso').textContent = txt; }
 function mostrar(id) {
   var ids = ['inicio', 'host', 'tela'];
   for (var i = 0; i < ids.length; i++) $(ids[i]).hidden = ids[i] !== id;
   document.body.className = id === 'tela' ? 'assistindo' : '';
 }
 
+// Mostra erros na própria tela (útil na TV, onde não dá para abrir o console)
+window.onerror = function (msg) {
+  if (viendo) aviso('Erro: ' + msg);
+  else dizer('Erro: ' + msg);
+};
+
 function sair() {
   saindo = true;
   if (tentativa) clearTimeout(tentativa);
   if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
   if (peer) peer.destroy();
-  location.href = location.pathname; // volta ao início sem o #ver
+  location.href = location.pathname;
 }
 
 /* ---------- TRANSMITIR ---------- */
 function transmitir() {
+  if (typeof Peer === 'undefined') return dizer('A biblioteca de conexão não carregou. Verifique a internet e recarregue.');
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-    status('Este aparelho não consegue transmitir a tela. Use Chrome, Edge ou Firefox no PC.');
-    return;
+    return dizer('Este aparelho não consegue transmitir a tela. Use Chrome, Edge ou Firefox no PC.');
   }
   navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true })
     .then(function (s) {
@@ -89,7 +101,7 @@ function transmitir() {
       criarSala();
     })
     .catch(function () {
-      status('Nenhuma tela escolhida. Clique para tentar de novo.');
+      dizer('Nenhuma tela escolhida. Clique para tentar de novo.');
     });
 }
 
@@ -99,11 +111,11 @@ function criarSala() {
     var n = clientes.length;
     $('contador').textContent = n + (n === 1 ? ' pessoa assistindo' : ' pessoas assistindo');
   }
-  status('Criando sala...');
+  dizer('Criando sala...');
   peer = new Peer(SALA);
   peer.on('open', function () {
     mostrar('host');
-    status('Pronto. Quem abrir o site e clicar em "Ver tela" já vê a transmissão.');
+    dizer('Pronto. Quem clicar em "Ver tela" já vê a transmissão.');
   });
   peer.on('connection', function (c) {
     c.on('open', function () {
@@ -120,39 +132,47 @@ function criarSala() {
   peer.on('error', function (e) {
     if (e.type === 'unavailable-id') {
       stream.getTracks().forEach(function (t) { t.stop(); });
-      status('Já existe alguém transmitindo agora. Espere ele parar.');
+      dizer('Já existe alguém transmitindo agora. Espere ele parar.');
       peer.destroy();
     } else {
-      status('Erro na conexão (' + e.type + '). Recarregue a página.');
+      dizer('Erro na conexão (' + e.type + '). Recarregue a página.');
     }
   });
 }
 
 /* ---------- VER ---------- */
 function ver() {
-  mostrar('tela');
+  viendo = true;
   saindo = false;
-  $('aviso').hidden = false;
-  $('aviso').textContent = 'Conectando...';
+  mostrar('tela');
+  if (typeof Peer === 'undefined') {
+    return aviso('A biblioteca de conexão não carregou. Verifique a internet da TV e recarregue.');
+  }
+  aviso('Conectando ao servidor...');
   peer = new Peer();
-  peer.on('open', conectar);
+  peer.on('open', function () {
+    aviso('Procurando a transmissão...');
+    conectar();
+  });
   peer.on('call', function (chamada) {
+    aviso('Recebendo vídeo...');
     chamada.answer();
     chamada.on('stream', function (s) {
       var v = $('video');
-      v.srcObject = s;
+      if ('srcObject' in v) v.srcObject = s;
+      else v.src = window.URL.createObjectURL(s); // Chrome muito antigo
       $('aviso').hidden = true;
       tocar(v);
     });
+    chamada.on('error', function (e) { aviso('Erro no vídeo: ' + e); reconectar(); });
   });
   peer.on('error', function (e) {
     if (e.type === 'peer-unavailable') {
-      $('aviso').hidden = false;
-      $('aviso').textContent = 'Ninguém está transmitindo ainda. Aguardando...';
-      reconectar();
-    } else if (e.type === 'network' || e.type === 'disconnected' || e.type === 'server-error') {
-      reconectar();
+      aviso('Ninguém está transmitindo ainda. Aguardando...');
+    } else {
+      aviso('Erro (' + e.type + '). Tentando de novo...');
     }
+    reconectar();
   });
   peer.on('disconnected', function () {
     if (!saindo && peer && !peer.destroyed) peer.reconnect();
@@ -162,15 +182,14 @@ function ver() {
 function conectar() {
   if (saindo) return;
   conn = peer.connect(SALA);
+  conn.on('open', function () { aviso('Conectado. Aguardando o vídeo...'); });
   conn.on('close', function () {
-    $('video').srcObject = null;
-    $('aviso').hidden = false;
-    $('aviso').textContent = 'A transmissão terminou. Aguardando...';
+    try { $('video').pause(); } catch (e) {}
+    aviso('A transmissão terminou. Aguardando...');
     reconectar();
   });
 }
 
-// Tenta de novo a cada 3 segundos, sem precisar clicar em nada
 function reconectar() {
   if (saindo || tentativa) return;
   tentativa = setTimeout(function () {
@@ -179,7 +198,6 @@ function reconectar() {
   }, 3000);
 }
 
-// Tenta tocar com som; se o navegador bloquear, toca sem som e mostra botão
 function tocar(v) {
   v.muted = false;
   var p = v.play();
@@ -205,12 +223,11 @@ $('btnParar').onclick = sair;
 $('btnSair').onclick = sair;
 window.addEventListener('beforeunload', function () { if (peer) peer.destroy(); });
 
-/* ---------- ENTRADA AUTOMÁTICA (TV box, celular) ----------
-   Entra direto como espectador, sem clique, se:
-   - o endereço terminar com #ver (ex.: seusite.com/#ver), ou
-   - o aparelho não consegue transmitir tela (celular, TV). */
+// Entra direto como espectador (sem clique) se o endereço tiver #ver
+// ou se o aparelho não consegue transmitir tela (TV, celular).
 var naoTransmite = !(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
 if (location.hash === '#ver' || naoTransmite) ver();
+})();
 </script>
 </body>
 </html>
