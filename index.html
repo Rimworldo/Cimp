@@ -12,18 +12,20 @@ html,body{height:100%}
 body{margin:0;padding:24px;display:flex;align-items:center;justify-content:center;background:#e9edf5;background:var(--fundo);color:#172033;color:var(--texto);font:16px/1.5 system-ui,sans-serif}
 main{width:100%;max-width:420px;text-align:center}
 h1{font-size:1.8rem;margin:0 0 20px}
-button{font:inherit;width:100%;padding:14px;margin-top:10px;border-radius:8px;border:1px solid #c5ccdc;border:1px solid var(--borda);background:#fff;background:var(--painel);color:inherit;cursor:pointer}
+button,select{font:inherit;width:100%;padding:14px;margin-top:10px;border-radius:8px;border:1px solid #c5ccdc;border:1px solid var(--borda);background:#fff;background:var(--painel);color:inherit}
+button{cursor:pointer}
 button.principal{background:#3348d6;background:var(--destaque);border-color:#3348d6;color:#fff;font-weight:600}
+label{display:block;text-align:left;margin-top:14px;font-size:.9rem;opacity:.8}
+label + select{margin-top:4px}
 #status{opacity:.8;min-height:1.5em;margin-top:16px}
 #contador{margin:0 0 6px}
+hr{border:0;border-top:1px solid #c5ccdc;border-top:1px solid var(--borda);margin:22px 0 6px}
 
 body.assistindo{padding:0;background:#000;display:block}
 body.assistindo main{max-width:none;height:100%}
 #tela{position:fixed;top:0;left:0;right:0;bottom:0;background:#000}
 #video{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;background:#000}
 #aviso{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.6rem;text-align:center;padding:24px;background:#000}
-#barra{position:absolute;left:0;right:0;bottom:0;text-align:center;padding:10px}
-#barra button{width:auto;margin:0 4px;padding:10px 18px;background:rgba(0,0,0,.65);color:#fff;border-color:rgba(255,255,255,.4)}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -31,7 +33,20 @@ body.assistindo main{max-width:none;height:100%}
 <main>
   <section id="inicio">
     <h1>Tela ao vivo</h1>
+    <label for="selRes">Resolução</label>
+    <select id="selRes">
+      <option value="720">720p</option>
+      <option value="1080" selected>1080p</option>
+      <option value="1440">1440p</option>
+    </select>
+    <label for="selFps">Quadros por segundo (FPS)</label>
+    <select id="selFps">
+      <option value="15">15 fps</option>
+      <option value="30">30 fps</option>
+      <option value="60" selected>60 fps</option>
+    </select>
     <button class="principal" id="btnHost">Transmitir tela</button>
+    <hr>
     <button id="btnVer">Ver tela</button>
   </section>
 
@@ -42,12 +57,8 @@ body.assistindo main{max-width:none;height:100%}
   </section>
 
   <div id="tela" hidden>
-    <video id="video" autoplay playsinline></video>
+    <video id="video" autoplay playsinline controls></video>
     <div id="aviso">Carregando...</div>
-    <div id="barra">
-      <button id="btnSom" hidden>Ativar som</button>
-      <button id="btnSair">Sair</button>
-    </div>
   </div>
 
   <p id="status" role="status"></p>
@@ -64,6 +75,7 @@ if (typeof Peer === 'undefined') {
 (function () {
 var SALA = 'janela-sala-unica';
 var peer = null, stream = null, conn = null, tentativa = null, saindo = false, viendo = false;
+var clientes = [], bitrate = 5000000, jaTransmitiu = false, refazendo = null;
 
 function $(id) { return document.getElementById(id); }
 function dizer(txt) { $('status').textContent = txt; }
@@ -74,7 +86,6 @@ function mostrar(id) {
   document.body.className = id === 'tela' ? 'assistindo' : '';
 }
 
-// Mostra erros na própria tela (útil na TV, onde não dá para abrir o console)
 window.onerror = function (msg) {
   if (viendo) aviso('Erro: ' + msg);
   else dizer('Erro: ' + msg);
@@ -83,6 +94,7 @@ window.onerror = function (msg) {
 function sair() {
   saindo = true;
   if (tentativa) clearTimeout(tentativa);
+  if (refazendo) clearTimeout(refazendo);
   if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
   if (peer) peer.destroy();
   location.href = location.pathname;
@@ -94,32 +106,72 @@ function transmitir() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
     return dizer('Este aparelho não consegue transmitir a tela. Use Chrome, Edge ou Firefox no PC.');
   }
-  navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true })
-    .then(function (s) {
-      stream = s;
-      stream.getVideoTracks()[0].onended = sair;
-      criarSala();
-    })
-    .catch(function () {
-      dizer('Nenhuma tela escolhida. Clique para tentar de novo.');
-    });
+  var altura = parseInt($('selRes').value, 10);
+  var fps = parseInt($('selFps').value, 10);
+  var largura = Math.round(altura * 16 / 9);
+  // Taxa de dados (bits/s) proporcional à resolução e aos fps
+  bitrate = Math.round(largura * altura * fps * 0.07);
+  bitrate = Math.max(1500000, Math.min(bitrate, 20000000));
+
+  navigator.mediaDevices.getDisplayMedia({
+    video: { width: { ideal: largura }, height: { ideal: altura }, frameRate: { ideal: fps } },
+    audio: true
+  }).then(function (s) {
+    stream = s;
+    var vt = stream.getVideoTracks()[0];
+    try { vt.contentHint = 'motion'; } catch (e) {} // prioriza fluidez (fps)
+    vt.onended = sair;
+    criarSala();
+  }).catch(function () {
+    dizer('Nenhuma tela escolhida. Clique para tentar de novo.');
+  });
+}
+
+function aplicarBitrate(chamada) {
+  setTimeout(function () {
+    try {
+      var pc = chamada.peerConnection;
+      pc.getSenders().forEach(function (sd) {
+        if (!sd.track || sd.track.kind !== 'video') return;
+        var p = sd.getParameters();
+        if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+        p.encodings[0].maxBitrate = bitrate;
+        sd.setParameters(p);
+      });
+    } catch (e) {}
+  }, 1000);
+}
+
+function contar() {
+  var n = clientes.length;
+  $('contador').textContent = n + (n === 1 ? ' pessoa assistindo' : ' pessoas assistindo');
+}
+
+// Se a conexão com o servidor cair, refaz a sala sozinho (a tela escolhida continua capturada)
+function refazerSala() {
+  if (saindo || refazendo) return;
+  dizer('Conexão caiu. Reconectando...');
+  refazendo = setTimeout(function () {
+    refazendo = null;
+    if (peer) { try { peer.destroy(); } catch (e) {} }
+    clientes = [];
+    contar();
+    criarSala();
+  }, 3000);
 }
 
 function criarSala() {
-  var clientes = [];
-  function contar() {
-    var n = clientes.length;
-    $('contador').textContent = n + (n === 1 ? ' pessoa assistindo' : ' pessoas assistindo');
-  }
-  dizer('Criando sala...');
+  if (!jaTransmitiu) dizer('Criando sala...');
   peer = new Peer(SALA);
   peer.on('open', function () {
+    jaTransmitiu = true;
     mostrar('host');
     dizer('Pronto. Quem clicar em "Ver tela" já vê a transmissão.');
   });
   peer.on('connection', function (c) {
     c.on('open', function () {
       var chamada = peer.call(c.peer, stream);
+      aplicarBitrate(chamada);
       clientes.push(c);
       contar();
       c.on('close', function () {
@@ -129,13 +181,23 @@ function criarSala() {
       });
     });
   });
+  peer.on('disconnected', function () {
+    if (saindo || !peer || peer.destroyed) return;
+    try { peer.reconnect(); } catch (e) { refazerSala(); }
+  });
+  peer.on('close', refazerSala);
   peer.on('error', function (e) {
     if (e.type === 'unavailable-id') {
-      stream.getTracks().forEach(function (t) { t.stop(); });
-      dizer('Já existe alguém transmitindo agora. Espere ele parar.');
-      peer.destroy();
+      if (jaTransmitiu) {
+        // o servidor ainda guarda o nome da sala da conexão que caiu; tenta de novo
+        refazerSala();
+      } else {
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        dizer('Já existe alguém transmitindo agora. Espere ele parar.');
+        peer.destroy();
+      }
     } else {
-      dizer('Erro na conexão (' + e.type + '). Recarregue a página.');
+      refazerSala();
     }
   });
 }
@@ -160,11 +222,15 @@ function ver() {
     chamada.on('stream', function (s) {
       var v = $('video');
       if ('srcObject' in v) v.srcObject = s;
-      else v.src = window.URL.createObjectURL(s); // Chrome muito antigo
+      else v.src = window.URL.createObjectURL(s);
       $('aviso').hidden = true;
       tocar(v);
     });
-    chamada.on('error', function (e) { aviso('Erro no vídeo: ' + e); reconectar(); });
+    chamada.on('close', function () {
+      aviso('A transmissão caiu. Aguardando...');
+      reconectar();
+    });
+    chamada.on('error', function (e) { aviso('Erro no vídeo. Tentando de novo...'); reconectar(); });
   });
   peer.on('error', function (e) {
     if (e.type === 'peer-unavailable') {
@@ -177,14 +243,18 @@ function ver() {
   peer.on('disconnected', function () {
     if (!saindo && peer && !peer.destroyed) peer.reconnect();
   });
+  // Vigia: se a conexão com a sala não estiver aberta, tenta de novo
+  setInterval(function () {
+    if (!saindo && peer && peer.open && (!conn || !conn.open)) reconectar();
+  }, 5000);
 }
 
 function conectar() {
   if (saindo) return;
+  if (conn) { try { conn.close(); } catch (e) {} }
   conn = peer.connect(SALA);
   conn.on('open', function () { aviso('Conectado. Aguardando o vídeo...'); });
   conn.on('close', function () {
-    try { $('video').pause(); } catch (e) {}
     aviso('A transmissão terminou. Aguardando...');
     reconectar();
   });
@@ -198,6 +268,7 @@ function reconectar() {
   }, 3000);
 }
 
+// Tenta tocar com som; se o navegador bloquear, toca sem som (o player do navegador tem o botão de som)
 function tocar(v) {
   v.muted = false;
   var p = v.play();
@@ -205,22 +276,13 @@ function tocar(v) {
     p.catch(function () {
       v.muted = true;
       v.play();
-      $('btnSom').hidden = false;
     });
   }
 }
 
-$('btnSom').onclick = function () {
-  var v = $('video');
-  v.muted = false;
-  v.play();
-  $('btnSom').hidden = true;
-};
-
 $('btnHost').onclick = transmitir;
 $('btnVer').onclick = ver;
 $('btnParar').onclick = sair;
-$('btnSair').onclick = sair;
 window.addEventListener('beforeunload', function () { if (peer) peer.destroy(); });
 
 // Entra direto como espectador (sem clique) se o endereço tiver #ver
