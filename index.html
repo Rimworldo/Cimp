@@ -17,8 +17,8 @@ button{cursor:pointer}
 button.principal{background:#3348d6;background:var(--destaque);border-color:#3348d6;color:#fff;font-weight:600}
 label{display:block;text-align:left;margin-top:14px;font-size:.9rem;opacity:.8}
 label + select{margin-top:4px}
-label.chk{display:flex;align-items:center;gap:10px;font-size:1rem;opacity:1;cursor:pointer}
-label.chk input{width:20px;height:20px;margin:0}
+label.opcao{display:flex;align-items:center;gap:10px;cursor:pointer;opacity:1;font-size:1rem}
+label.opcao input{width:20px;height:20px;margin:0;flex:none}
 #status{opacity:.8;min-height:1.5em;margin-top:16px}
 #contador{margin:0 0 6px}
 hr{border:0;border-top:1px solid #c5ccdc;border-top:1px solid var(--borda);margin:22px 0 6px}
@@ -28,6 +28,10 @@ body.assistindo main{max-width:none;height:100%}
 #tela{position:fixed;top:0;left:0;right:0;bottom:0;background:#000}
 #video{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;background:#000}
 #aviso{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.6rem;text-align:center;padding:24px;background:#000}
+#falaBox{position:absolute;top:12px;right:12px;z-index:5;display:flex;gap:8px;align-items:center}
+#falaBox button,#falaBox select{width:auto;margin:0;padding:10px 14px;background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:8px;font-size:.95rem}
+#falaBox button.ligado{background:#c62828;border-color:#c62828}
+#falaBox select{max-width:200px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -47,7 +51,17 @@ body.assistindo main{max-width:none;height:100%}
       <option value="30">30 fps</option>
       <option value="60" selected>60 fps</option>
     </select>
-    <label class="chk"><input type="checkbox" id="chkMic"> Incluir áudio do microfone</label>
+
+    <div id="blocoMicOpcao">
+      <label class="opcao" for="chkMic"><input type="checkbox" id="chkMic"> Compartilhar microfone</label>
+      <div id="blocoMic" hidden>
+        <label for="selMic">Microfone</label>
+        <select id="selMic">
+          <option value="">Padrão do sistema</option>
+        </select>
+      </div>
+    </div>
+
     <button class="principal" id="btnHost">Transmitir tela</button>
     <hr>
     <button id="btnVer">Ver tela</button>
@@ -62,6 +76,10 @@ body.assistindo main{max-width:none;height:100%}
   <div id="tela" hidden>
     <video id="video" autoplay playsinline controls></video>
     <div id="aviso">Carregando...</div>
+    <div id="falaBox" hidden>
+      <select id="selMicFala" hidden title="Microfone"><option value="">Padrão do sistema</option></select>
+      <button id="btnFalar" type="button">🎤 Falar</button>
+    </div>
   </div>
 
   <p id="status" role="status"></p>
@@ -79,7 +97,8 @@ if (typeof Peer === 'undefined') {
 var SALA = 'janela-sala-unica';
 var peer = null, stream = null, conn = null, tentativa = null, saindo = false, viendo = false;
 var clientes = [], bitrate = 5000000, jaTransmitiu = false, refazendo = null;
-var telaOriginal = null, micStream = null, audioCtx = null;
+var telaStream = null, micStream = null, audioCtx = null, notaMic = '';
+var falaStream = null, falaCall = null;
 
 function $(id) { return document.getElementById(id); }
 function dizer(txt) { $('status').textContent = txt; }
@@ -95,45 +114,107 @@ window.onerror = function (msg) {
   else dizer('Erro: ' + msg);
 };
 
-function pararTudo() {
-  [stream, telaOriginal, micStream].forEach(function (s) {
-    if (s) s.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
-  });
-  if (audioCtx) { try { audioCtx.close(); } catch (e) {} audioCtx = null; }
+// Para tudo que foi capturado (tela, microfone e mixagem de áudio)
+function pararCaptura() {
+  var lista = [stream, telaStream, micStream];
+  for (var i = 0; i < lista.length; i++) {
+    if (lista[i]) {
+      try { lista[i].getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    }
+  }
+  if (audioCtx) {
+    try { audioCtx.close(); } catch (e) {}
+    audioCtx = null;
+  }
 }
 
 function sair() {
   saindo = true;
   if (tentativa) clearTimeout(tentativa);
   if (refazendo) clearTimeout(refazendo);
-  pararTudo();
+  pararCaptura();
   if (peer) peer.destroy();
   location.href = location.pathname;
 }
 
-/* ---------- TRANSMITIR ---------- */
-// Junta o áudio da tela (se tiver) com o do microfone em uma única faixa
+/* ---------- MICROFONE ---------- */
+function temMicrofone() {
+  return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && navigator.mediaDevices.enumerateDevices);
+}
+
+// Preenche a lista de microfones (os nomes só aparecem depois que o navegador libera o acesso)
+function preencherMics(sel) {
+  sel = sel || $('selMic');
+  var atual = sel.value;
+  return navigator.mediaDevices.enumerateDevices().then(function (lista) {
+    sel.innerHTML = '';
+    var padrao = document.createElement('option');
+    padrao.value = '';
+    padrao.textContent = 'Padrão do sistema';
+    sel.appendChild(padrao);
+    var n = 0;
+    for (var i = 0; i < lista.length; i++) {
+      var d = lista[i];
+      if (d.kind !== 'audioinput' || !d.deviceId || d.deviceId === 'default' || d.deviceId === 'communications') continue;
+      n++;
+      var o = document.createElement('option');
+      o.value = d.deviceId;
+      o.textContent = d.label || ('Microfone ' + n);
+      sel.appendChild(o);
+    }
+    // mantém a escolha anterior, se o aparelho ainda existir
+    for (var j = 0; j < sel.options.length; j++) {
+      if (sel.options[j].value === atual) { sel.value = atual; break; }
+    }
+  });
+}
+
+function carregarMics() {
+  dizer('');
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) {
+    // só para o navegador liberar os nomes dos microfones
+    s.getTracks().forEach(function (t) { t.stop(); });
+    return preencherMics();
+  }).then(function () {
+    $('blocoMic').hidden = false;
+  }).catch(function () {
+    $('chkMic').checked = false;
+    $('blocoMic').hidden = true;
+    dizer('Não foi possível acessar o microfone. Permita o acesso no navegador e tente de novo.');
+  });
+}
+
+function pegarMic(id) {
+  var audio = { echoCancellation: true, noiseSuppression: true };
+  if (id) audio.deviceId = { exact: id };
+  return navigator.mediaDevices.getUserMedia({ audio: audio }).catch(function (e) {
+    // se o microfone escolhido sumiu, tenta o padrão
+    if (id) return navigator.mediaDevices.getUserMedia({ audio: true });
+    throw e;
+  });
+}
+
+// Junta o áudio da tela e o do microfone em uma única faixa de áudio
 function misturar(tela, mic) {
+  var vt = tela.getVideoTracks()[0];
   var AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return tela;
-  audioCtx = new AC();
-  var destino = audioCtx.createMediaStreamDestination();
-  if (tela.getAudioTracks().length) {
-    audioCtx.createMediaStreamSource(new MediaStream(tela.getAudioTracks())).connect(destino);
+  try {
+    if (!AC) throw new Error('sem AudioContext');
+    audioCtx = new AC();
+    if (audioCtx.resume) audioCtx.resume();
+    var destino = audioCtx.createMediaStreamDestination();
+    if (tela.getAudioTracks().length) audioCtx.createMediaStreamSource(tela).connect(destino);
+    audioCtx.createMediaStreamSource(mic).connect(destino);
+    return new MediaStream([vt, destino.stream.getAudioTracks()[0]]);
+  } catch (e) {
+    // plano B: manda o microfone como uma faixa a mais na própria transmissão
+    if (audioCtx) { try { audioCtx.close(); } catch (e2) {} audioCtx = null; }
+    mic.getAudioTracks().forEach(function (t) { tela.addTrack(t); });
+    return tela;
   }
-  audioCtx.createMediaStreamSource(mic).connect(destino);
-  if (audioCtx.resume) audioCtx.resume();
-  return new MediaStream([tela.getVideoTracks()[0], destino.stream.getAudioTracks()[0]]);
 }
 
-function iniciar(s) {
-  stream = s;
-  var vt = telaOriginal.getVideoTracks()[0];
-  try { vt.contentHint = 'motion'; } catch (e) {} // prioriza fluidez (fps)
-  vt.onended = sair;
-  criarSala();
-}
-
+/* ---------- TRANSMITIR ---------- */
 function transmitir() {
   if (typeof Peer === 'undefined') return dizer('A biblioteca de conexão não carregou. Verifique a internet e recarregue.');
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
@@ -142,7 +223,9 @@ function transmitir() {
   var altura = parseInt($('selRes').value, 10);
   var fps = parseInt($('selFps').value, 10);
   var largura = Math.round(altura * 16 / 9);
-  var querMic = $('chkMic').checked;
+  var usarMic = $('chkMic').checked && temMicrofone();
+  var micId = $('selMic').value;
+  notaMic = '';
   // Taxa de dados (bits/s) proporcional à resolução e aos fps
   bitrate = Math.round(largura * altura * fps * 0.07);
   bitrate = Math.max(1500000, Math.min(bitrate, 20000000));
@@ -151,24 +234,32 @@ function transmitir() {
     video: { width: { ideal: largura }, height: { ideal: altura }, frameRate: { ideal: fps } },
     audio: true
   }).then(function (s) {
-    telaOriginal = s;
-    if (!querMic) return iniciar(s);
-    if (!navigator.mediaDevices.getUserMedia) {
-      dizer('Este navegador não deixa usar o microfone. Transmitindo sem ele.');
-      return iniciar(s);
-    }
-    navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true },
-      video: false
-    }).then(function (mic) {
-      micStream = mic;
-      iniciar(misturar(s, mic));
-    }).catch(function () {
-      dizer('Não consegui usar o microfone. Transmitindo sem ele.');
-      iniciar(s);
-    });
+    telaStream = s;
+    var vt = s.getVideoTracks()[0];
+    try { vt.contentHint = 'motion'; } catch (e) {} // prioriza fluidez (fps)
+    vt.onended = sair;
+    iniciarComTela(s, usarMic, micId);
   }).catch(function () {
     dizer('Nenhuma tela escolhida. Clique para tentar de novo.');
+  });
+}
+
+function iniciarComTela(s, usarMic, micId) {
+  if (!usarMic) {
+    stream = s;
+    criarSala();
+    return;
+  }
+  dizer('Ligando o microfone...');
+  pegarMic(micId).then(function (m) {
+    micStream = m;
+    stream = misturar(s, m);
+    notaMic = ' Microfone ligado.';
+  }).catch(function () {
+    stream = s;
+    notaMic = ' Não consegui usar o microfone, então estou transmitindo sem ele.';
+  }).then(function () {
+    criarSala();
   });
 }
 
@@ -211,7 +302,27 @@ function criarSala() {
   peer.on('open', function () {
     jaTransmitiu = true;
     mostrar('host');
-    dizer('Pronto. Quem clicar em "Ver tela" já vê a transmissão.');
+    dizer('Pronto. Quem clicar em "Ver tela" já vê a transmissão.' + notaMic);
+  });
+  // voz de quem assiste (só o host ouve)
+  peer.on('call', function (chamada) {
+    chamada.answer();
+    var a = null;
+    chamada.on('stream', function (s) {
+      if (a) return;
+      a = document.createElement('audio');
+      a.autoplay = true;
+      try { a.srcObject = s; } catch (e) {}
+      document.body.appendChild(a);
+      var pl = a.play();
+      if (pl && pl.catch) pl.catch(function () {});
+    });
+    var tirar = function () {
+      if (a && a.parentNode) a.parentNode.removeChild(a);
+      a = null;
+    };
+    chamada.on('close', tirar);
+    chamada.on('error', tirar);
   });
   peer.on('connection', function (c) {
     c.on('open', function () {
@@ -237,7 +348,7 @@ function criarSala() {
         // o servidor ainda guarda o nome da sala da conexão que caiu; tenta de novo
         refazerSala();
       } else {
-        pararTudo();
+        pararCaptura();
         dizer('Já existe alguém transmitindo agora. Espere ele parar.');
         peer.destroy();
       }
@@ -247,11 +358,47 @@ function criarSala() {
   });
 }
 
+/* ---------- FALAR (espectador -> host) ---------- */
+function pararFala() {
+  var c = falaCall, s = falaStream;
+  falaCall = null;
+  falaStream = null;
+  if (s) { try { s.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} }
+  if (c) { try { c.close(); } catch (e) {} }
+  var b = $('btnFalar');
+  b.textContent = '🎤 Falar';
+  b.className = '';
+}
+
+function alternarFala() {
+  if (falaStream) return pararFala();
+  if (!peer || !peer.open) return;
+  var b = $('btnFalar');
+  pegarMic($('selMicFala').value).then(function (m) {
+    falaStream = m;
+    falaCall = peer.call(SALA, m);
+    var minha = falaCall;
+    var fim = function () { if (falaCall === minha) pararFala(); };
+    minha.on('close', fim);
+    minha.on('error', fim);
+    b.textContent = '⏹ Parar de falar';
+    b.className = 'ligado';
+    preencherMics($('selMicFala')).then(function () {
+      $('selMicFala').hidden = false;
+    }).catch(function () {});
+  }).catch(function () {
+    pararFala();
+    b.textContent = 'Microfone bloqueado';
+    setTimeout(function () { if (!falaStream) b.textContent = '🎤 Falar'; }, 2500);
+  });
+}
+
 /* ---------- VER ---------- */
 function ver() {
   viendo = true;
   saindo = false;
   mostrar('tela');
+  $('falaBox').hidden = !temMicrofone();
   if (typeof Peer === 'undefined') {
     return aviso('A biblioteca de conexão não carregou. Verifique a internet da TV e recarregue.');
   }
@@ -328,7 +475,28 @@ function tocar(v) {
 $('btnHost').onclick = transmitir;
 $('btnVer').onclick = ver;
 $('btnParar').onclick = sair;
-window.addEventListener('beforeunload', function () { if (peer) peer.destroy(); });
+$('btnFalar').onclick = alternarFala;
+$('selMicFala').onchange = function () {
+  if (falaStream) { pararFala(); alternarFala(); }
+};
+window.addEventListener('beforeunload', function () { pararFala(); if (peer) peer.destroy(); });
+
+// Microfone: só aparece se o aparelho suportar
+if (!temMicrofone()) {
+  $('blocoMicOpcao').hidden = true;
+} else {
+  $('chkMic').onchange = function () {
+    if (this.checked) carregarMics();
+    else $('blocoMic').hidden = true;
+  };
+  // se plugar/desplugar um microfone, atualiza a lista
+  if (navigator.mediaDevices.addEventListener) {
+    navigator.mediaDevices.addEventListener('devicechange', function () {
+      if ($('chkMic').checked && !$('blocoMic').hidden) preencherMics();
+      if (!$('selMicFala').hidden) preencherMics($('selMicFala'));
+    });
+  }
+}
 
 // Entra direto como espectador (sem clique) se o endereço tiver #ver
 // ou se o aparelho não consegue transmitir tela (TV, celular).
