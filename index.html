@@ -17,6 +17,8 @@ button{cursor:pointer}
 button.principal{background:#3348d6;background:var(--destaque);border-color:#3348d6;color:#fff;font-weight:600}
 label{display:block;text-align:left;margin-top:14px;font-size:.9rem;opacity:.8}
 label + select{margin-top:4px}
+label.chk{display:flex;align-items:center;gap:10px;font-size:1rem;opacity:1;cursor:pointer}
+label.chk input{width:20px;height:20px;margin:0}
 #status{opacity:.8;min-height:1.5em;margin-top:16px}
 #contador{margin:0 0 6px}
 hr{border:0;border-top:1px solid #c5ccdc;border-top:1px solid var(--borda);margin:22px 0 6px}
@@ -45,6 +47,7 @@ body.assistindo main{max-width:none;height:100%}
       <option value="30">30 fps</option>
       <option value="60" selected>60 fps</option>
     </select>
+    <label class="chk"><input type="checkbox" id="chkMic"> Incluir áudio do microfone</label>
     <button class="principal" id="btnHost">Transmitir tela</button>
     <hr>
     <button id="btnVer">Ver tela</button>
@@ -76,6 +79,7 @@ if (typeof Peer === 'undefined') {
 var SALA = 'janela-sala-unica';
 var peer = null, stream = null, conn = null, tentativa = null, saindo = false, viendo = false;
 var clientes = [], bitrate = 5000000, jaTransmitiu = false, refazendo = null;
+var telaOriginal = null, micStream = null, audioCtx = null;
 
 function $(id) { return document.getElementById(id); }
 function dizer(txt) { $('status').textContent = txt; }
@@ -91,16 +95,45 @@ window.onerror = function (msg) {
   else dizer('Erro: ' + msg);
 };
 
+function pararTudo() {
+  [stream, telaOriginal, micStream].forEach(function (s) {
+    if (s) s.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
+  });
+  if (audioCtx) { try { audioCtx.close(); } catch (e) {} audioCtx = null; }
+}
+
 function sair() {
   saindo = true;
   if (tentativa) clearTimeout(tentativa);
   if (refazendo) clearTimeout(refazendo);
-  if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+  pararTudo();
   if (peer) peer.destroy();
   location.href = location.pathname;
 }
 
 /* ---------- TRANSMITIR ---------- */
+// Junta o áudio da tela (se tiver) com o do microfone em uma única faixa
+function misturar(tela, mic) {
+  var AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return tela;
+  audioCtx = new AC();
+  var destino = audioCtx.createMediaStreamDestination();
+  if (tela.getAudioTracks().length) {
+    audioCtx.createMediaStreamSource(new MediaStream(tela.getAudioTracks())).connect(destino);
+  }
+  audioCtx.createMediaStreamSource(mic).connect(destino);
+  if (audioCtx.resume) audioCtx.resume();
+  return new MediaStream([tela.getVideoTracks()[0], destino.stream.getAudioTracks()[0]]);
+}
+
+function iniciar(s) {
+  stream = s;
+  var vt = telaOriginal.getVideoTracks()[0];
+  try { vt.contentHint = 'motion'; } catch (e) {} // prioriza fluidez (fps)
+  vt.onended = sair;
+  criarSala();
+}
+
 function transmitir() {
   if (typeof Peer === 'undefined') return dizer('A biblioteca de conexão não carregou. Verifique a internet e recarregue.');
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
@@ -109,6 +142,7 @@ function transmitir() {
   var altura = parseInt($('selRes').value, 10);
   var fps = parseInt($('selFps').value, 10);
   var largura = Math.round(altura * 16 / 9);
+  var querMic = $('chkMic').checked;
   // Taxa de dados (bits/s) proporcional à resolução e aos fps
   bitrate = Math.round(largura * altura * fps * 0.07);
   bitrate = Math.max(1500000, Math.min(bitrate, 20000000));
@@ -117,11 +151,22 @@ function transmitir() {
     video: { width: { ideal: largura }, height: { ideal: altura }, frameRate: { ideal: fps } },
     audio: true
   }).then(function (s) {
-    stream = s;
-    var vt = stream.getVideoTracks()[0];
-    try { vt.contentHint = 'motion'; } catch (e) {} // prioriza fluidez (fps)
-    vt.onended = sair;
-    criarSala();
+    telaOriginal = s;
+    if (!querMic) return iniciar(s);
+    if (!navigator.mediaDevices.getUserMedia) {
+      dizer('Este navegador não deixa usar o microfone. Transmitindo sem ele.');
+      return iniciar(s);
+    }
+    navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true },
+      video: false
+    }).then(function (mic) {
+      micStream = mic;
+      iniciar(misturar(s, mic));
+    }).catch(function () {
+      dizer('Não consegui usar o microfone. Transmitindo sem ele.');
+      iniciar(s);
+    });
   }).catch(function () {
     dizer('Nenhuma tela escolhida. Clique para tentar de novo.');
   });
@@ -192,7 +237,7 @@ function criarSala() {
         // o servidor ainda guarda o nome da sala da conexão que caiu; tenta de novo
         refazerSala();
       } else {
-        stream.getTracks().forEach(function (t) { t.stop(); });
+        pararTudo();
         dizer('Já existe alguém transmitindo agora. Espere ele parar.');
         peer.destroy();
       }
