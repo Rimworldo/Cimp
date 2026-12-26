@@ -4,44 +4,47 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Transmitir tela</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
 <style>
-:root{--fundo:#e9edf5;--painel:#fff;--texto:#172033;--destaque:#3348d6;--borda:#c5ccdc;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--fundo:#141a2b;--painel:#1e263b;--texto:#eef1fa;--destaque:#5266ee;--borda:#38425e;color-scheme:dark}}
+:root{--fundo:#17161d;--painel:#24222c;--borda:#413d50;--texto:#ece9f5;--roxo:#8b5cf6;color-scheme:dark}
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;padding:24px;display:flex;align-items:center;justify-content:center;background:#e9edf5;background:var(--fundo);color:#172033;color:var(--texto);font:16px/1.5 system-ui,sans-serif}
-main{width:100%;max-width:420px;text-align:center}
-h1{font-size:1.8rem;margin:0 0 20px}
-button,select{font:inherit;width:100%;padding:14px;margin-top:10px;border-radius:8px;border:1px solid #c5ccdc;border:1px solid var(--borda);background:#fff;background:var(--painel);color:inherit}
-button{cursor:pointer}
-button.principal{background:#3348d6;background:var(--destaque);border-color:#3348d6;color:#fff;font-weight:600}
-label{display:block;text-align:left;margin-top:14px;font-size:.9rem;opacity:.8}
-label + select{margin-top:4px}
-label.opcao{display:flex;align-items:center;gap:10px;cursor:pointer;opacity:1;font-size:1rem}
-label.opcao input{width:20px;height:20px;margin:0;flex:none}
+body{margin:0;padding:24px;display:flex;align-items:center;justify-content:center;background:#17161d radial-gradient(circle at 50% 0,#35215e 0,#17161d 60%) fixed;color:#ece9f5;font:16px/1.5 'Chakra Petch',system-ui,sans-serif}
+main{width:100%;max-width:360px;text-align:center}
+h1{font-size:2.2rem;margin:0 0 28px;text-shadow:0 0 18px #8b5cf6}
+button,select,input[type=text]{font:inherit;color:#ece9f5}
+button,select{width:100%;padding:14px;margin-top:12px;border-radius:4px 14px;border:1px solid #413d50;background:#24222c;cursor:pointer}
+button:hover{border-color:#8b5cf6}
+:focus-visible{outline:2px solid #c4b5fd;outline-offset:2px}
+button.principal{background:#8b5cf6;border-color:#a78bfa;color:#fff;font-weight:700;font-size:1.15rem;padding:18px;box-shadow:0 0 24px rgba(139,92,246,.55)}
+details{margin-top:20px;text-align:left}
+summary{cursor:pointer;text-align:center;opacity:.7}
+label{display:block;margin-top:12px;font-size:.95rem}
+label select{margin-top:4px;padding:10px}
+input[type=checkbox],input[type=range]{accent-color:#8b5cf6}
+label.opcao{display:flex;align-items:center;gap:10px;cursor:pointer}
 input[type=range]{width:100%}
-#status{opacity:.8;min-height:1.5em;margin-top:16px}
-#contador{margin:0 0 6px}
-hr{border:0;border-top:1px solid #c5ccdc;border-top:1px solid var(--borda);margin:22px 0 6px}
+#status{opacity:.75;min-height:1.5em;margin-top:18px}
 body.assistindo{padding:0;background:#000;display:block}
 body.assistindo main{max-width:none;height:100%}
-#tela{position:fixed;top:0;left:0;right:0;bottom:0;background:#000}
-#video{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;background:#000}
-#aviso{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.6rem;text-align:center;padding:24px;background:#000}
-#falaBox{position:absolute;top:12px;right:12px;z-index:5;display:flex;gap:8px;align-items:center}
-#falaBox button,#falaBox select{width:auto;margin:0;padding:10px 14px;background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:8px;font-size:.95rem}
-#falaBox button.ligado{background:#c62828;border-color:#c62828}
-#falaBox select{max-width:200px}
-#volBox{position:absolute;top:12px;left:12px;z-index:5;padding:6px 12px 10px;background:rgba(0,0,0,.65);color:#fff;border-radius:8px}
-#volBox label{margin-top:4px;opacity:1}
-#volBox input{display:block;width:150px}
-#chat{position:fixed;right:12px;bottom:70px;z-index:10;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
-#chat button{width:auto;margin:0;padding:10px 14px}
-#chatPainel{width:min(300px,calc(100vw - 24px));background:#fff;background:var(--painel);color:#172033;color:var(--texto);border:1px solid #c5ccdc;border:1px solid var(--borda);border-radius:10px;padding:10px}
+#tela,#video,#aviso{position:absolute;top:0;left:0;width:100%;height:100%;background:#000}
+#tela{position:fixed}
+#video{object-fit:contain}
+#aviso{display:flex;align-items:center;justify-content:center;font-size:1.5rem;padding:24px}
+#falaBox,#volBox{position:absolute;top:12px;z-index:5;transition:opacity .3s}
+#falaBox{right:12px;display:flex;gap:8px}
+#falaBox button,#falaBox select{width:auto;max-width:200px;margin:0;padding:8px 14px;background:rgba(36,34,44,.85)}
+#falaBox button.ligado{background:#8b5cf6}
+#volBox{left:12px;padding:0 12px 10px;background:rgba(36,34,44,.85);border-radius:4px 14px;text-align:left}
+#volBox input{display:block;width:140px}
+#chat{position:fixed;right:12px;bottom:70px;z-index:10;display:flex;flex-direction:column;align-items:flex-end;gap:8px;transition:opacity .3s}
+#chat button{width:auto;margin:0;padding:9px 14px}
+body.quieto #falaBox,body.quieto #volBox,body.quieto #chat{opacity:0;pointer-events:none}
+#chatPainel{width:min(300px,calc(100vw - 24px));background:#24222c;border:1px solid #8b5cf6;border-radius:4px 14px;padding:10px}
 #chatMsgs{height:35vh;overflow-y:auto;text-align:left;font-size:.95rem;overflow-wrap:anywhere}
 #chatMsgs p{margin:0 0 6px}
 #chatLinha{display:flex;gap:6px;margin-top:8px}
-#chatTexto{flex:1;min-width:0;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--borda);background:var(--fundo);color:var(--texto)}
+#chatTexto{flex:1;min-width:0;padding:8px;border-radius:4px;border:1px solid #413d50;background:#17161d}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -49,36 +52,36 @@ body.assistindo main{max-width:none;height:100%}
 <main>
   <section id="inicio">
     <h1>Tela ao vivo</h1>
-    <label for="selRes">Resolução</label>
-    <select id="selRes">
-      <option value="720">720p</option>
-      <option value="1080" selected>1080p</option>
-      <option value="1440">1440p</option>
-    </select>
-    <label for="selFps">Quadros por segundo (FPS)</label>
-    <select id="selFps">
-      <option value="15">15 fps</option>
-      <option value="30">30 fps</option>
-      <option value="60" selected>60 fps</option>
-    </select>
-    <div id="blocoMicOpcao">
-      <label class="opcao" for="chkMic"><input type="checkbox" id="chkMic"> Compartilhar microfone</label>
-      <div id="blocoMic" hidden>
-        <label for="selMic">Microfone</label>
-        <select id="selMic"><option value="">Padrão do sistema</option></select>
-      </div>
-    </div>
     <button class="principal" id="btnHost">Transmitir tela</button>
-    <hr>
     <button id="btnVer">Ver tela</button>
+    <details>
+      <summary>⚙ Ajustes da transmissão</summary>
+      <label class="opcao"><input type="checkbox" id="chkAuto"> Qualidade automática</label>
+      <label><span id="nomeRes">Resolução</span>
+        <select id="selRes">
+          <option value="144">144p</option><option value="240">240p</option><option value="360">360p</option>
+          <option value="480">480p</option><option value="720">720p</option>
+          <option value="1080" selected>1080p</option><option value="1440">1440p</option>
+        </select></label>
+      <label>FPS
+        <select id="selFps">
+          <option value="15">15 fps</option><option value="30">30 fps</option><option value="60" selected>60 fps</option>
+        </select></label>
+      <div id="blocoMicOpcao">
+        <label class="opcao"><input type="checkbox" id="chkMic"> Compartilhar microfone</label>
+        <label id="blocoMic" hidden>Microfone<select id="selMic"><option value="">Padrão do sistema</option></select></label>
+      </div>
+    </details>
   </section>
 
   <section id="host" hidden>
-    <h1>Transmitindo</h1>
+    <h1>● Ao vivo</h1>
     <p id="contador">0 pessoas assistindo</p>
-    <label for="volCliente">Volume do mic de quem assiste: <span id="volClienteNum">100%</span></label>
-    <input type="range" id="volCliente" min="0" max="400" step="10" value="100">
     <button class="principal" id="btnParar">Parar transmissão</button>
+    <details>
+      <summary>⚙ Volume de quem assiste</summary>
+      <label>Microfone: <span id="volClienteNum">100%</span><input type="range" id="volCliente" min="0" max="400" step="10" value="100"></label>
+    </details>
   </section>
 
   <div id="tela" hidden>
@@ -102,27 +105,25 @@ body.assistindo main{max-width:none;height:100%}
   <div id="chatPainel" hidden>
     <div id="chatMsgs" aria-live="polite"></div>
     <div id="chatLinha">
-      <input id="chatTexto" maxlength="300" placeholder="Mensagem" autocomplete="off">
+      <input type="text" id="chatTexto" maxlength="300" placeholder="Mensagem" autocomplete="off">
       <button id="chatEnviar" type="button">Enviar</button>
     </div>
   </div>
   <button id="chatBtn" type="button">💬 Chat</button>
 </div>
 
-<!-- PeerJS 1.3.2: versão antiga, roda em navegadores velhos. Se o primeiro link falhar, tenta o segundo. -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.3.2/peerjs.min.js"></script>
 <script>
-if (typeof Peer === 'undefined') {
-  document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.3.2/dist/peerjs.min.js"><\/script>');
-}
+if (typeof Peer === 'undefined') document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.3.2/dist/peerjs.min.js"><\/script>');
 </script>
 <script>
 (function () {
 var SALA = 'janela-sala-unica';
+var NIVEIS = [144, 240, 360, 480, 720, 1080, 1440];
 var peer = null, stream = null, conn = null, tentativa = null, saindo = false, viendo = false;
-var clientes = [], bitrate = 5000000, jaTransmitiu = false, refazendo = null;
+var clientes = [], alturaMax = 1080, fps = 60, auto = false, jaTransmitiu = false, refazendo = null;
 var micStream = null, audioCtx = null, notaMic = '', ganhos = [];
-var falaStream = null, falaCall = null, naoLidas = 0;
+var falaStream = null, falaCall = null, naoLidas = 0, sumir = null;
 
 function $(id) { return document.getElementById(id); }
 function dizer(txt) { $('status').textContent = txt; }
@@ -132,27 +133,21 @@ function mostrar(id) {
   document.body.className = id === 'tela' ? 'assistindo' : '';
   $('chat').hidden = id === 'inicio';
 }
-window.onerror = function (msg) {
-  if (viendo) aviso('Erro: ' + msg);
-  else dizer('Erro: ' + msg);
-};
-
+window.onerror = function (msg) { (viendo ? aviso : dizer)('Erro: ' + msg); };
+function parar(s) { if (s) { try { s.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} } }
 function pararCaptura() {
-  [stream, micStream].forEach(function (s) {
-    if (s) { try { s.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} }
-  });
+  parar(stream); parar(micStream);
   if (audioCtx) { try { audioCtx.close(); } catch (e) {} audioCtx = null; }
 }
 function sair() {
   saindo = true;
-  if (tentativa) clearTimeout(tentativa);
-  if (refazendo) clearTimeout(refazendo);
+  clearTimeout(tentativa); clearTimeout(refazendo);
   pararCaptura();
   if (peer) peer.destroy();
   location.href = location.pathname;
 }
 
-/* ---------- MICROFONE ---------- */
+/* MICROFONE */
 function temMicrofone() {
   return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && navigator.mediaDevices.enumerateDevices);
 }
@@ -168,15 +163,13 @@ function preencherMics(sel) {
       n++;
       sel.add(new Option(d.label || ('Microfone ' + n), d.deviceId));
     });
-    for (var j = 0; j < sel.options.length; j++) {
-      if (sel.options[j].value === atual) { sel.value = atual; break; }
-    }
+    for (var j = 0; j < sel.options.length; j++) if (sel.options[j].value === atual) sel.value = atual;
   });
 }
 function carregarMics() {
   dizer('');
   navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) {
-    s.getTracks().forEach(function (t) { t.stop(); });
+    parar(s);
     return preencherMics();
   }).then(function () {
     $('blocoMic').hidden = false;
@@ -195,26 +188,66 @@ function pegarMic(id) {
   });
 }
 
-/* ---------- TRANSMITIR ---------- */
+/* QUALIDADE */
+function bitrateDe(h) {
+  return Math.max(150000, Math.min(Math.round(h * h * 16 / 9 * fps * 0.07), 20000000));
+}
+function aplicarQualidade(c) {
+  try {
+    c.chamada.peerConnection.getSenders().forEach(function (sd) {
+      if (!sd.track || sd.track.kind !== 'video') return;
+      var p = sd.getParameters();
+      if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+      var real = (sd.track.getSettings && sd.track.getSettings().height) || c.altura;
+      p.encodings[0].maxBitrate = bitrateDe(c.altura);
+      p.encodings[0].scaleResolutionDownBy = Math.max(1, real / c.altura);
+      var r = sd.setParameters(p);
+      if (r && r.catch) r.catch(function () {});
+    });
+  } catch (e) {}
+}
+// Modo automático: mede a conexão de cada pessoa e sobe ou desce a resolução dela
+function ajustar() {
+  if (!auto) return;
+  clientes.forEach(function (c) {
+    var pc = c.chamada && c.chamada.peerConnection;
+    if (!pc || !pc.getStats) return;
+    if (c.espera > 0) { c.espera--; return; }
+    pc.getStats().then(function (rel) {
+      var perda = 0, atraso = 0, banda = 0, motivo = '';
+      rel.forEach(function (r) {
+        var video = (r.kind || r.mediaType) === 'video';
+        if (r.type === 'remote-inbound-rtp' && video) { perda = r.fractionLost || 0; atraso = r.roundTripTime || 0; }
+        if (r.type === 'outbound-rtp' && video) motivo = r.qualityLimitationReason;
+        if (r.type === 'candidate-pair' && r.nominated && r.availableOutgoingBitrate) banda = r.availableOutgoingBitrate;
+      });
+      var ruim = perda > 0.05 || atraso > 0.5 || motivo === 'cpu' ||
+        (motivo === 'bandwidth' && banda && banda < bitrateDe(c.altura) * 0.6);
+      var i = NIVEIS.indexOf(c.altura), antes = c.altura;
+      if (ruim) { c.boas = 0; if (++c.ruins >= 2 && i > 0) c.altura = NIVEIS[i - 1]; }
+      else { c.ruins = 0; if (perda < 0.02 && ++c.boas >= 5 && c.altura < alturaMax) c.altura = NIVEIS[i + 1]; }
+      if (c.altura !== antes) { c.ruins = c.boas = 0; c.espera = 2; aplicarQualidade(c); contar(); }
+    }).catch(function () {});
+  });
+}
+setInterval(ajustar, 3000);
+
+/* TRANSMITIR */
 function transmitir() {
   if (typeof Peer === 'undefined') return dizer('A biblioteca de conexão não carregou. Verifique a internet e recarregue.');
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
     return dizer('Este aparelho não consegue transmitir a tela. Use Chrome, Edge ou Firefox no PC.');
   }
-  var altura = parseInt($('selRes').value, 10);
-  var fps = parseInt($('selFps').value, 10);
-  var largura = Math.round(altura * 16 / 9);
+  alturaMax = parseInt($('selRes').value, 10);
+  fps = parseInt($('selFps').value, 10);
+  auto = $('chkAuto').checked;
   var usarMic = $('chkMic').checked && temMicrofone();
   var micId = $('selMic').value;
   notaMic = '';
-  // criado no clique para o navegador liberar o áudio
   var AC = window.AudioContext || window.webkitAudioContext;
   if (AC && !audioCtx) { try { audioCtx = new AC(); } catch (e) {} }
-  bitrate = Math.round(largura * altura * fps * 0.07);
-  bitrate = Math.max(1500000, Math.min(bitrate, 20000000));
-
   navigator.mediaDevices.getDisplayMedia({
-    video: { width: { ideal: largura }, height: { ideal: altura }, frameRate: { ideal: fps } },
+    video: { width: { ideal: Math.round(alturaMax * 16 / 9) }, height: { ideal: alturaMax }, frameRate: { ideal: fps } },
     audio: true
   }).then(function (s) {
     stream = s;
@@ -227,28 +260,17 @@ function transmitir() {
       micStream = m;
       notaMic = ' Microfone ligado.';
     }).catch(function () {
-      notaMic = ' Não consegui usar o microfone, então estou transmitindo sem ele.';
+      notaMic = ' Sem microfone: não consegui acessá-lo.';
     }).then(criarSala);
   }).catch(function () {
     dizer('Nenhuma tela escolhida. Clique para tentar de novo.');
   });
 }
-function aplicarBitrate(chamada) {
-  setTimeout(function () {
-    try {
-      chamada.peerConnection.getSenders().forEach(function (sd) {
-        if (!sd.track || sd.track.kind !== 'video') return;
-        var p = sd.getParameters();
-        if (!p.encodings || !p.encodings.length) p.encodings = [{}];
-        p.encodings[0].maxBitrate = bitrate;
-        sd.setParameters(p);
-      });
-    } catch (e) {}
-  }, 1000);
-}
 function contar() {
   var n = clientes.length;
-  $('contador').textContent = n + (n === 1 ? ' pessoa assistindo' : ' pessoas assistindo');
+  var txt = n + (n === 1 ? ' pessoa assistindo' : ' pessoas assistindo');
+  if (auto && n) txt += ' (auto: ' + clientes.map(function (c) { return c.altura + 'p'; }).join(', ') + ')';
+  $('contador').textContent = txt;
 }
 function refazerSala() {
   if (saindo || refazendo) return;
@@ -261,8 +283,6 @@ function refazerSala() {
     criarSala();
   }, 3000);
 }
-
-// Toca a voz de quem assiste; o GainNode permite passar de 100%
 function ouvirCliente(chamada) {
   chamada.answer();
   var a = null, fonte = null, ganho = null;
@@ -282,7 +302,7 @@ function ouvirCliente(chamada) {
       fonte.connect(ganho);
       ganho.connect(audioCtx.destination);
       ganhos.push(ganho);
-      a.muted = true; // o som sai pelo ganho; o elemento só mantém o áudio ativo
+      a.muted = true;
     } catch (e) {
       a.volume = Math.min(1, v);
     }
@@ -298,28 +318,27 @@ function ouvirCliente(chamada) {
   chamada.on('close', tirar);
   chamada.on('error', tirar);
 }
-
 function criarSala() {
   if (!jaTransmitiu) dizer('Criando sala...');
   peer = new Peer(SALA);
   peer.on('open', function () {
     jaTransmitiu = true;
     mostrar('host');
-    dizer('Pronto. Quem clicar em "Ver tela" já vê a transmissão.' + notaMic);
+    dizer('Quem clicar em "Ver tela" já vê.' + notaMic);
   });
   peer.on('call', ouvirCliente);
   peer.on('connection', function (c) {
     c.on('open', function () {
-      var chamada = peer.call(c.peer, stream);
-      aplicarBitrate(chamada);
-      // o microfone vai em uma chamada separada
+      c.chamada = peer.call(c.peer, stream);
+      c.altura = alturaMax; c.ruins = c.boas = 0; c.espera = 3;
+      setTimeout(function () { aplicarQualidade(c); }, 1000);
       var chamadaMic = micStream ? peer.call(c.peer, micStream, { metadata: { tipo: 'mic' } }) : null;
       clientes.push(c);
       c.on('data', function (d) { receber('Espectador', d); });
       contar();
       c.on('close', function () {
         clientes = clientes.filter(function (x) { return x !== c; });
-        try { chamada.close(); } catch (e) {}
+        try { c.chamada.close(); } catch (e) {}
         if (chamadaMic) { try { chamadaMic.close(); } catch (e) {} }
         contar();
       });
@@ -335,18 +354,15 @@ function criarSala() {
       pararCaptura();
       dizer('Já existe alguém transmitindo agora. Espere ele parar.');
       peer.destroy();
-    } else {
-      refazerSala();
-    }
+    } else refazerSala();
   });
 }
 
-/* ---------- FALAR (espectador -> host) ---------- */
+/* FALAR */
 function pararFala() {
   var c = falaCall, s = falaStream;
-  falaCall = null;
-  falaStream = null;
-  if (s) { try { s.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} }
+  falaCall = falaStream = null;
+  parar(s);
   if (c) { try { c.close(); } catch (e) {} }
   $('btnFalar').textContent = '🎤 Falar';
   $('btnFalar').className = '';
@@ -357,16 +373,13 @@ function alternarFala() {
   var b = $('btnFalar');
   pegarMic($('selMicFala').value).then(function (m) {
     falaStream = m;
-    falaCall = peer.call(SALA, m);
-    var minha = falaCall;
+    var minha = falaCall = peer.call(SALA, m);
     var fim = function () { if (falaCall === minha) pararFala(); };
     minha.on('close', fim);
     minha.on('error', fim);
     b.textContent = '⏹ Parar de falar';
     b.className = 'ligado';
-    preencherMics($('selMicFala')).then(function () {
-      $('selMicFala').hidden = false;
-    }).catch(function () {});
+    preencherMics($('selMicFala')).then(function () { $('selMicFala').hidden = false; }).catch(function () {});
   }).catch(function () {
     pararFala();
     b.textContent = 'Microfone bloqueado';
@@ -374,21 +387,26 @@ function alternarFala() {
   });
 }
 
-/* ---------- VER ---------- */
+/* VER */
+function acordar() {
+  if (!viendo) return;
+  document.body.classList.remove('quieto');
+  clearTimeout(sumir);
+  sumir = setTimeout(function () {
+    if ($('chatPainel').hidden && document.activeElement !== $('selMicFala')) document.body.classList.add('quieto');
+  }, 4000);
+}
+['mousemove', 'touchstart', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, acordar); });
 function ver() {
   viendo = true;
   saindo = false;
   mostrar('tela');
+  acordar();
   $('falaBox').hidden = !temMicrofone();
-  if (typeof Peer === 'undefined') {
-    return aviso('A biblioteca de conexão não carregou. Verifique a internet da TV e recarregue.');
-  }
+  if (typeof Peer === 'undefined') return aviso('A biblioteca de conexão não carregou. Verifique a internet da TV e recarregue.');
   aviso('Conectando ao servidor...');
   peer = new Peer();
-  peer.on('open', function () {
-    aviso('Procurando a transmissão...');
-    conectar();
-  });
+  peer.on('open', function () { aviso('Procurando a transmissão...'); conectar(); });
   peer.on('call', function (chamada) {
     chamada.answer();
     if (chamada.metadata && chamada.metadata.tipo === 'mic') {
@@ -408,10 +426,7 @@ function ver() {
       $('volBox').hidden = false;
       tocar(v);
     });
-    chamada.on('close', function () {
-      aviso('A transmissão caiu. Aguardando...');
-      reconectar();
-    });
+    chamada.on('close', function () { aviso('A transmissão caiu. Aguardando...'); reconectar(); });
     chamada.on('error', function () { aviso('Erro no vídeo. Tentando de novo...'); reconectar(); });
   });
   peer.on('error', function (e) {
@@ -419,9 +434,7 @@ function ver() {
     else aviso('Erro (' + e.type + '). Tentando de novo...');
     reconectar();
   });
-  peer.on('disconnected', function () {
-    if (!saindo && peer && !peer.destroyed) peer.reconnect();
-  });
+  peer.on('disconnected', function () { if (!saindo && peer && !peer.destroyed) peer.reconnect(); });
   setInterval(function () {
     if (!saindo && peer && peer.open && (!conn || !conn.open)) reconectar();
   }, 5000);
@@ -434,10 +447,7 @@ function conectar() {
   conn = peer.connect(SALA);
   conn.on('data', function (d) { receber('Host', d); });
   conn.on('open', function () { aviso('Conectado. Aguardando o vídeo...'); });
-  conn.on('close', function () {
-    aviso('A transmissão terminou. Aguardando...');
-    reconectar();
-  });
+  conn.on('close', function () { aviso('A transmissão terminou. Aguardando...'); reconectar(); });
 }
 function reconectar() {
   if (saindo || tentativa) return;
@@ -449,14 +459,8 @@ function reconectar() {
 function tocar(v) {
   v.muted = false;
   var p = v.play();
-  if (p && p.catch) {
-    p.catch(function () {
-      v.muted = true;
-      v.play();
-    });
-  }
+  if (p && p.catch) p.catch(function () { v.muted = true; v.play(); });
 }
-// Se o navegador bloquear o som do mic, libera no primeiro clique
 function tocarMic() {
   var p = $('audioMic').play();
   if (p && p.catch) p.catch(function () {
@@ -467,7 +471,7 @@ function tocarMic() {
   });
 }
 
-/* ---------- CHAT ---------- */
+/* CHAT */
 function atualizarBotaoChat() {
   var n = naoLidas ? ' (' + naoLidas + ')' : '';
   $('chatBtn').textContent = $('chatPainel').hidden ? '💬 Chat' + n : '✕ Fechar chat';
@@ -486,7 +490,7 @@ function mostrarMsg(quem, texto) {
 function receber(quem, dado) {
   if (typeof dado !== 'string') return;
   mostrarMsg(quem, dado.slice(0, 300));
-  if ($('chatPainel').hidden) { naoLidas++; atualizarBotaoChat(); }
+  if ($('chatPainel').hidden) { naoLidas++; atualizarBotaoChat(); acordar(); }
 }
 function enviarMsg() {
   var texto = $('chatTexto').value.trim();
@@ -509,7 +513,7 @@ $('chatBtn').onclick = function () {
 $('chatEnviar').onclick = enviarMsg;
 $('chatTexto').onkeydown = function (e) { if (e.key === 'Enter') enviarMsg(); };
 
-/* ---------- VOLUMES ---------- */
+/* VOLUMES E BOTÕES */
 $('volCliente').oninput = function () {
   var v = this.value / 100;
   $('volClienteNum').textContent = this.value + '%';
@@ -517,22 +521,15 @@ $('volCliente').oninput = function () {
   var els = document.querySelectorAll('audio.voz');
   for (var i = 0; i < els.length; i++) els[i].volume = Math.min(1, v);
 };
-$('volTela').oninput = function () {
-  $('video').muted = false;
-  $('video').volume = this.value / 100;
-};
-$('video').onvolumechange = function () {
-  $('volTela').value = this.muted ? 0 : Math.round(this.volume * 100);
-};
+$('volTela').oninput = function () { $('video').muted = false; $('video').volume = this.value / 100; };
+$('video').onvolumechange = function () { $('volTela').value = this.muted ? 0 : Math.round(this.volume * 100); };
 $('volMic').oninput = function () { $('audioMic').volume = this.value / 100; };
-
+$('chkAuto').onchange = function () { $('nomeRes').textContent = this.checked ? 'Resolução máxima' : 'Resolução'; };
 $('btnHost').onclick = transmitir;
 $('btnVer').onclick = ver;
 $('btnParar').onclick = sair;
 $('btnFalar').onclick = alternarFala;
-$('selMicFala').onchange = function () {
-  if (falaStream) { pararFala(); alternarFala(); }
-};
+$('selMicFala').onchange = function () { if (falaStream) { pararFala(); alternarFala(); } };
 window.addEventListener('beforeunload', function () { pararFala(); if (peer) peer.destroy(); });
 
 if (!temMicrofone()) {
@@ -549,9 +546,7 @@ if (!temMicrofone()) {
     });
   }
 }
-
-var naoTransmite = !(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
-if (location.hash === '#ver' || naoTransmite) ver();
+if (location.hash === '#ver' || !(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia)) ver();
 })();
 </script>
 </body>
